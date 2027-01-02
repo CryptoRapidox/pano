@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Pano</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#e6ecee;color:#15262c;font:17px/1.5 "Segoe UI",system-ui,sans-serif}
+p{max-width:24em;padding:24px;text-align:center}
+@media (prefers-color-scheme:dark){body{background:#16252b;color:#e8f0f2}}
+</style>
+</head>
+<body>
+<p id="m" role="status">Açılıyor</p>
+<script>
+(async () => {
+  const yaz = t => { document.getElementById("m").textContent = t; };
+  const sakla = v => { try { if (v) localStorage.setItem("anahtar", v); return localStorage.getItem("anahtar"); } catch { return ""; } };
+  const kod = location.hash.slice(1) || sakla();
+  if (!kod) return yaz("Bu sayfa özel. Açmak için sana gönderilen linke dokun.");
+  let b;
+  try {
+    const r = await fetch("veri.bin", {cache: "no-cache"});
+    if (!r.ok) throw 0;
+    b = await r.arrayBuffer();
+  } catch { return yaz("İnternete ulaşılamadı. Bağlantını kontrol edip sayfayı yenile."); }
+  try {
+    const ham = Uint8Array.from(atob(kod.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+    const k = await crypto.subtle.importKey("raw", ham, "AES-GCM", false, ["decrypt"]);
+    const s = new TextDecoder().decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: b.slice(0, 12)}, k, b.slice(12)));
+    sakla(kod);
+    window.SURUM = [...new Uint8Array(b.slice(0, 12))].join(); // her yayında değişir, "Güncelle" bununla karşılaştırır
+    document.open(); document.write(s); document.close();
+  } catch { yaz("Bu link eksik ya da artık geçerli değil. Gönderen kişiden yeni link iste."); }
+})();
+addEventListener("hashchange", () => location.reload());
+</script>
+</body>
+</html>
